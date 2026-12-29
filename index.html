@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Dicter une reprise</title>
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dictée">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#214e3d">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10201a);--ink:light-dark(#14201a,#f4f1e6);--doux:light-dark(#56625a,#b3bfb4);--trait:light-dark(#d9d5c6,#30463b);--vert:light-dark(#214e3d,#183a2d);--sable:light-dark(#efe4c8,#1b3027);--or:#f2c230}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:10px;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.vue{height:100%;display:flex;flex-direction:column;max-width:760px;margin:auto}
+.g{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+
+/* accueil */
+.tete{background:var(--vert);color:#fff;padding-top:max(18px,env(safe-area-inset-top));padding-bottom:16px;box-shadow:0 0 0 100vmax var(--vert);clip-path:inset(0 -100vmax)}
+.tete div{display:flex;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em}
+#reprendre{width:100%;margin-top:14px;padding:12px 14px;background:var(--or);color:#14201a;text-align:left;font-weight:700;line-height:1.25}
+#reprendre small{display:block;font-weight:400;font-size:15px}
+#cherche{width:100%;height:46px;margin-top:12px;padding:0 14px;border:0;border-radius:10px;background:#fff;color:#14201a;font-size:17px}
+#cherche::placeholder{color:#56625a}
+#onglets{display:flex;gap:6px;overflow-x:auto;padding-block:10px;border-bottom:1px solid var(--trait);flex:none;scrollbar-width:none}
+#onglets button{flex:none;padding:0 14px;font-weight:600;color:var(--doux)}
+#onglets [aria-pressed=true]{background:var(--sable);color:var(--ink)}
+#liste{flex:1;overflow-y:auto;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.rang{display:flex;align-items:center;border-bottom:1px solid var(--trait)}
+.rang .ouvre{flex:1;text-align:left;padding:12px 0;border-radius:0;font-weight:600;line-height:1.3}
+.rang small{display:block;font-weight:400;color:var(--doux);font-size:15px}
+.retire{flex:none;padding:0 0 0 12px;color:var(--doux);font-size:15px}
+.retire.sur{color:light-dark(#b3261e,#ff9d94);font-weight:700}
+.ajout{display:block;margin:16px 0 10px;padding:13px;border-radius:10px;background:var(--vert);color:#fff;text-align:center;font-weight:700;cursor:pointer}
+.ajout:focus-within{outline:3px solid var(--or)}
+.ajout input{position:absolute;opacity:0;width:1px;height:1px}
+.aide{color:var(--doux);font-size:15px;margin:0 0 12px}
+#msg{margin:10px 0;font-weight:600}#msg:empty{display:none}
+
+/* dictée */
+#barre{display:flex;align-items:center;gap:8px;padding-top:max(6px,env(safe-area-inset-top));padding-bottom:6px;background:var(--vert);color:#fff;flex:none;box-shadow:0 0 0 100vmax var(--vert);clip-path:inset(0 -100vmax)}
+#barre b{flex:1;text-align:center;font-size:16px;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#barre button{flex:none;font-weight:600;padding:0 4px}
+#somBtn{background:#fff2;padding:0 12px!important;font-variant-numeric:tabular-nums}
+#avance{height:6px;background:var(--trait);flex:none}#avance i{display:block;height:100%;background:var(--or);transition:width .2s}
+#outils{display:flex;gap:6px;padding-block:8px;flex:none;overflow-x:auto;scrollbar-width:none}
+#outils button{flex:1 0 auto;padding:0 10px;border:1px solid var(--trait);font-size:15px;font-weight:600}
+#outils [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#scene{flex:1;overflow-y:auto;padding-block:6px 20px}
+.ligne{padding:12px 0 14px}.ligne+.ligne{border-top:1px solid var(--trait)}
+.lettres{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:8px;font-size:calc(20px*var(--t));font-weight:600}
+.pl{display:inline-grid;place-items:center;min-width:1.65em;height:1.65em;background:#fff;color:#111;border:2px solid #111;border-radius:5px;font-weight:800;font-size:calc(25px*var(--t));line-height:1}
+.dit{margin:0;font-size:calc(30px*var(--t));line-height:1.18;font-weight:700;letter-spacing:-.01em;overflow-wrap:break-word}
+.long .dit{font-size:calc(24px*var(--t))}.long .pl{font-size:calc(20px*var(--t))}
+.note{margin:6px 0 0;color:var(--doux)}
+#plan svg{display:block;width:100%;height:auto;margin-top:8px;border-radius:8px;background:#fffdf8}
+#suite{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--sable)}
+#suite span{color:var(--doux);font-size:15px}#suite p{margin:2px 0 0;font-size:calc(18px*var(--t));line-height:1.3}
+#etat{margin:0;padding:8px 0;font-size:15px;color:var(--doux)}#etat:empty{display:none}
+#pied{flex:none;display:grid;grid-template-columns:1fr 1fr 2.3fr;gap:8px;padding-top:8px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--trait)}
+#pied button{height:84px;border:2px solid var(--trait);font-weight:700;font-size:15px;line-height:1.2;padding:0 4px}
+#pied svg{display:block;margin:0 auto 4px;width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#suivant{background:var(--or);color:#14201a;border-color:var(--or)!important;font-size:23px!important}
+#pied button:disabled{opacity:.35}#pied button:active{transform:scale(.98)}
+#sommaire{width:min(100%,560px);max-height:82%;border:0;border-radius:16px;padding:0;background:var(--bg);color:var(--ink)}
+#sommaire::backdrop{background:#000a}
+#sommaire header{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--trait);font-weight:700}
+#sommaire ol{list-style:none;margin:0;padding:0 16px 16px}
+#sommaire li button{width:100%;display:flex;gap:12px;text-align:left;padding:10px 0;border-radius:0;border-bottom:1px solid var(--trait);line-height:1.3}
+#sommaire li b{flex:0 0 1.8em}#sommaire .ici{background:var(--sable)}
+@media(max-height:480px){#pied button{height:56px}#pied svg{display:none}#outils{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#pret{margin:12px 0 0;font-size:15px;line-height:1.35}
+</style>
+</head>
+<body>
+<main class="vue" id="accueil">
+  <div class="tete g">
+    <div><h1>Dicter une reprise</h1></div>
+    <button id="reprendre" hidden></button>
+    <input id="cherche" type="search" placeholder="Chercher, par exemple Club 2" aria-label="Chercher une reprise" autocomplete="off">
+    <p id="pret" role="status">Préparation pour l’usage sans internet…</p>
+  </div>
+  <div id="onglets" class="g"></div>
+  <div id="liste" class="g"><p class="aide">Chargement des reprises…</p></div>
+</main>
+
+<main class="vue" id="dictee" hidden>
+  <div id="barre" class="g"><button id="quitter">Quitter</button><b id="titre"></b><button id="somBtn" aria-label="Voir tous les mouvements"></button></div>
+  <div id="avance"><i></i></div>
+  <div id="outils" class="g">
+    <button id="auto" aria-pressed="false">Voix auto</button><button id="vitesse">Voix normale</button><button id="planBtn" aria-pressed="true">Plan</button><button id="moins" aria-label="Texte plus petit">A−</button><button id="plus" aria-label="Texte plus grand">A+</button>
+  </div>
+  <div id="scene" class="g"><p id="etat" role="status"></p><div id="dit" aria-live="polite"></div><div id="plan"></div><div id="suite"></div></div>
+  <div id="pied" class="g">
+    <button id="precedent"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Retour</button>
+    <button id="ecouter"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4zM17 9a4.5 4.5 0 010 6M19.5 6.5a8 8 0 010 11"/></svg><span>Écouter</span></button>
+    <button id="suivant">Suivant</button>
+  </div>
+</main>
+<dialog id="sommaire"><header><span>Aller au mouvement</span><button id="fermer">Fermer</button></header><ol></ol></dialog>
+
+<!-- Fichiers de l'application Atelier de Reprises : lecture des mouvements et dessin du plan -->
+<script src="geometry.js"></script><script src="model.js"></script><script src="library.js"></script><script src="arena-view.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem('dictee.'+k))??d}catch{return d}};
+const garder=(k,v)=>{try{localStorage.setItem('dictee.'+k,JSON.stringify(v))}catch{}};
+const R=Object.assign({t:1,auto:false,plan:true,vit:1,onglet:'Club',id:null,i:0},lire('reglages',{}));
+const sauver=()=>garder('reglages',R);
+const ONGLETS=['Mes reprises','Club','Poney','Amateur','Para-dressage'];
+let FFE=[], MES=lire('mes',[]), cur=null, pas=[], calc=null, rep=null, base=null, message='';
+
+/* ---------- une reprise -> ce qui se dicte : [{n, l:[[lettres, texte]], mv:[rangs], note}] ---------- */
+const LETTRE=/^[A-Z]$/;
+function lieu(p,ar){
+  if(!p) return '';
+  if(typeof p==='string') return LETTRE.test(p)?p:p.replace(/^¼ largeur · /,'le quart de la largeur côté ').replace(/^¾ largeur · /,'les trois quarts de la largeur côté ');
+  const pres=(L,f)=>L.filter(l=>!l.virtuel).sort((a,b)=>f(a)-f(b))[0], m=pres(ar.lettres,l=>Math.hypot(l.x-p.x,l.y-p.y));
+  if(Math.hypot(m.x-p.x,m.y-p.y)<1.6) return m.id;                    // la piste passe à 1 m de la lettre
+  const k=Math.round(p.x/ar.largeur*4), cote=pres(ar.lettres.filter(l=>l.cote===(p.x<ar.largeur/2?'gauche':'droite')),l=>Math.abs(l.y-p.y)).id;
+  return k===2?'la ligne du milieu près de '+pres(ar.lettres.filter(l=>l.cote==='centre'||l.cote==='bout'),l=>Math.abs(l.y-p.y)).id:(k===0||k===4?'la piste près de ':'la ligne du quart à hauteur de ')+cote;
+}
+const NOMS=new Set((Biblio.ENTREES||[]).map(e=>e.nom));
+function phrase(m,ar){
+  const de=lieu(m.depart,ar), a=lieu(m.arrivee,ar), main=m.main==='droite'?'droite':'gauche', D=Number(m.diametre)||0;
+  const al=m.type==='transition'||m.type==='surplace'?'':({pas:'Au pas',pasAllonge:'Au pas allongé',trot:'Au trot',trotAllonge:'Au trot allongé',galop:'Au galop'})[m.allure]||'';
+  const trajet=(de?' de '+de:'')+(a?' à '+a:''), nom=String(m.nom||'').trim(), min=s=>s.charAt(0).toLowerCase()+s.slice(1);
+  let t;
+  const perso=nom&&!NOMS.has(nom)&&!['cercle','piste'].includes(m.type)?nom:'';
+  if(perso) t=min(perso)+(m.type==='surplace'?(de?' en '+de:''):trajet);
+  else switch(m.type){
+    case 'ligne': t=min(nom.replace(/\s*\((?!changement).*?\)/,'')||'ligne droite').replace(/\s*\((changement de main)\)/,', $1,')+trajet;break;
+    case 'piste': t='sur la piste à main '+main+trajet+(m.tours>0?', plus '+m.tours+(m.tours>1?' tours':' tour'):'');break;
+    case 'cercle': t=({0.25:'quart de cercle',0.5:'demi-cercle',0.75:'trois quarts de cercle'}[m.fraction]||'cercle')+' de '+D+' m à '+main+(de?', en '+de:'');break;
+    case 'huit': t='huit de chiffre de '+D+' m, '+main+' d’abord'+(de?', en '+de:'');break;
+    case 'serpentine': t='serpentine de '+m.boucles+' boucles'+trajet;break;
+    case 'demivolte': t='demi-volte'+(m.renversee?' renversée':'')+' de '+D+' m à '+main+(de?', en '+de:'');break;
+    case 'lignecourbe': t='ligne courbe'+trajet+(m.milieu?' en passant par '+lieu(m.milieu,ar):'');break;
+    case 'cession': t='cession à la jambe vers la '+(m.cote==='droite'?'droite':'gauche')+trajet;break;
+    case 'transition': {const n=x=>(Model.ALLURES[x]?Model.ALLURES[x].nom.toLowerCase():'');t=(m.vers==='arret'?'arrêt':'transition au '+n(m.vers))+(de?' en '+de:'');break}
+    case 'surplace': t=m.attendre?'attendre'+(de?' en '+de:''):min(nom||'arrêt')+(de?' en '+de:'');if(m.dureeFixe>0)t+=', '+Math.round(m.dureeFixe)+' secondes';break;
+    default: t=min(nom||Model.description(m))+trajet;
+  }
+  t=(al?al+', '+t:t).replace(/ en la /g,' sur la ').replace(/ (à|en) le quart/g,' au quart').replace(/ de le quart/g,' du quart').replace(/ (à|en) les trois/g,' aux trois').replace(/ de les trois/g,' des trois'); return t.charAt(0).toUpperCase()+t.slice(1);
+}
+function preparer(e){
+  rep=Model.normaliser(Object.assign({},e,{mouvements:e.mouvements||[]}));
+  try{calc=Model.calculerReprise(rep)}catch(x){calc=null;console.warn(x)}
+  if(e.etapes) return e.etapes.map(f=>({n:f.n,l:f.l,mv:rep.mouvements.map((m,i)=>m.fig===f.n?i:-1).filter(i=>i>=0)}));
+  const M=rep.mouvements, fig=M.map(m=>+(/^Fig\. (\d+)/.exec(m.nom||'')||[])[1]||0);
+  if(M.length&&fig.every(Boolean)){            // reprise FFE créée dans l'application, tracé non modifié
+    const off=FFE.find(x=>x.nom===(rep.ffe&&rep.ffe.nom)||x.id===(rep.ffe&&rep.ffe.id)), F=off?off.etapes:((rep.ffe&&rep.ffe.figures)||[]).map(f=>({n:f.n,l:[[f.lettres,f.texte]]}));
+    if(F.length) return F.map(f=>({n:f.n,l:f.l,mv:fig.map((n,i)=>n===f.n?i:-1).filter(i=>i>=0)}));
+  }
+  const ar=Geo.getArene(rep.arene), FM=Model.normaliserFormation(rep.formation);
+  return M.map((m,i)=>i).sort((a,b)=>calc?calc.mouvements[a].t0-calc.mouvements[b].t0||a-b:a-b).map((i,k)=>{
+    const m=M[i], L=[m.depart,m.arrivee].map(p=>lieu(p,ar)).filter(p=>p&&LETTRE.test(p)).filter((x,j,t)=>t.indexOf(x)===j).join(' ');
+    const pour=FM.type!=='solo'&&!Model.cibleTous(m)?Model.libelleCible(FM,m)+' : ':'';
+    return {n:k+1,l:[[L,pour+phrase(m,ar)]],mv:[i],note:m.note||'',dansTexte:true};
+  });
+}
+
+/* ---------- affichage ---------- */
+const plaques=s=>String(s||'').split(' ').filter(Boolean).map(w=>/^[A-Z()]+$/.test(w)?[...w].filter(c=>c!=='('&&c!==')').map(c=>'<span class="pl">'+c+'</span>').join(''):'<span>'+esc(w)+'</span>').join('<span></span>');
+const court=p=>p.l.map(a=>(a[0]?'<b>'+esc(a[0])+'</b> ':'')+esc(a[1])).join(' · ');
+function montrer(){
+  const p=pas[R.i], fin=R.i>=pas.length;
+  $('titre').textContent=cur.nom; $('somBtn').textContent=fin?'Fin':(R.i+1)+' / '+pas.length;
+  $('avance').firstChild.style.width=(R.i/pas.length*100)+'%';
+  $('dictee').style.setProperty('--t',R.t);
+  $('precedent').disabled=R.i===0; $('ecouter').disabled=fin; $('suivant').textContent=fin?'Recommencer':R.i===pas.length-1?'Terminer':'Suivant';
+  $('auto').setAttribute('aria-pressed',R.auto); $('planBtn').setAttribute('aria-pressed',R.plan);
+  $('vitesse').textContent={0.8:'Voix lente',1:'Voix normale',1.2:'Voix rapide'}[R.vit];
+  if(fin){ $('dit').className='';$('dit').innerHTML='<div class="ligne"><p class="dit">Reprise terminée</p><p class="note">'+pas.length+' mouvements dictés.</p></div>';$('plan').innerHTML='';$('suite').hidden=true;return }
+  $('dit').className=p.l.reduce((n,a)=>n+a[1].length,0)>95||p.l.length>3?'long':'';
+  $('dit').innerHTML=p.l.map(a=>'<div class="ligne">'+(a[0]?'<div class="lettres">'+plaques(a[0])+'</div>':'')+'<p class="dit">'+esc(a[1])+'</p></div>').join('')+(p.note?'<p class="note">'+esc(p.note)+'</p>':'');
+  $('plan').innerHTML=R.plan&&calc&&p.mv.length?ArenaView.rendre(rep,calc,{orientation:'horizontal',lettres:true,numeros:false,opacite:i=>p.mv.includes(i)?1:null,gras:()=>true}):'';
+  const s=pas[R.i+1]; $('suite').hidden=!s; if(s) $('suite').innerHTML='<span>Ensuite</span><p>'+court(s)+'</p>';
+  $('scene').scrollTop=0;
+}
+function aller(i){ taire(); R.i=Math.max(0,Math.min(pas.length,i)); sauver(); montrer(); if(R.auto&&R.i<pas.length) dire(); }
+const toutes=()=>MES.concat(FFE);
+function ouvrir(id,i){
+  const e=toutes().find(x=>x.id===id); if(!e) return;
+  let L; try{L=preparer(e)}catch(x){console.warn(x);L=[]}
+  if(!L.length){message='Cette reprise ne contient aucun mouvement.';lister();return}
+  message='';cur=e;pas=L;R.id=id;R.i=Math.min(i||0,L.length);sauver();$('etat').textContent='';
+  $('accueil').hidden=true;$('dictee').hidden=false;if(location.hash!=='#dictee')location.hash='dictee';montrer();veille();
+}
+function fermer(){taire();if(R.i>=pas.length){R.i=0;sauver()}try{verrou&&verrou.release()}catch{}verrou=null;cur=null;$('sommaire').open&&$('sommaire').close();$('dictee').hidden=true;$('accueil').hidden=false;lister()}
+function lister(){
+  const q=$('cherche').value.trim().toLowerCase(), plat=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  $('onglets').innerHTML=ONGLETS.map(o=>'<button data-o="'+o+'" aria-pressed="'+(!q&&o===R.onglet)+'">'+o+'</button>').join('');
+  const l=toutes().find(x=>x.id===R.id); $('reprendre').hidden=!l||!(R.i>0);
+  if(l) $('reprendre').innerHTML=esc(l.nom)+'<small>Reprendre au mouvement '+(R.i+1)+'</small>';
+  const mien=!q&&R.onglet==='Mes reprises', L=q?toutes().filter(e=>plat(q).split(/\s+/).every(m=>plat(e.nom+' '+(e.serie||'')).includes(m))):mien?MES:FFE.filter(e=>e.serie===R.onglet);
+  $('liste').innerHTML=(message?'<p id="msg" role="status">'+esc(message)+'</p>':'')+(mien?'<label class="ajout">Ajouter un fichier .reprise<input type="file" id="fichier" multiple></label><p class="aide">Dans Atelier de Reprises, menu Fichier, Exporter un fichier .reprise. Envoyez-le sur l’iPhone, par exemple par mail ou AirDrop, enregistrez-le dans Fichiers, puis ajoutez-le ici.</p>':'')+
+    L.map(e=>'<div class="rang"><button class="ouvre" data-id="'+esc(e.id)+'">'+esc(e.nom)+'<small>'+(e.etapes?e.etapes.length+' mouvements'+(e.version?', protocole du '+esc(e.version):''):(e.mouvements||[]).length+' mouvements')+'</small></button>'+(e.mien?'<button class="retire" data-r="'+esc(e.id)+'">Retirer</button>':'')+'</div>').join('')+
+    (!L.length&&!mien?'<p class="aide">Aucune reprise trouvée.</p>':'');
+}
+
+/* ---------- voix ---------- */
+let tts=null, tour=0, parle=false;
+const LU=s=>s.replace(/[A-Z()]{2,}/g,w=>[...w].filter(c=>/[A-Z]/.test(c)).join(', '));
+function texteLu(p){
+  return p.l.map(a=>(a[0]&&!p.dansTexte?LU(a[0])+'. ':'')+a[1]).join('. ').replace(/(\d+)\s?m\b/g,'$1 mètres').replace(/1\/2 /g,'demi ').replace(/1\/4 /g,'quart de ').replace(/3°/g,'troisième').replace(/4°/g,'quatrième').replace(/\.\s*\./g,'.').replace(/\s+/g,' ');
+}
+function etatVoix(b){parle=b;$('ecouter').lastElementChild.textContent=b?'Arrêter':'Écouter'}
+function taire(){tour++;try{speechSynthesis.cancel()}catch{}try{tts&&tts.stop()}catch{}etatVoix(false)}
+function dire(){
+  taire(); const moi=tour, t=texteLu(pas[R.i]); let parti=false; $('etat').textContent=''; etatVoix(true);
+  const secours=async()=>{ if(moi!==tour||parti)return; parti=true; try{speechSynthesis.cancel()}catch{}
+    try{ if(!tts) throw 0; await tts.speak(t,{language:'fr',rate:R.vit}); if(moi===tour) etatVoix(false) }
+    catch{ if(moi===tour){etatVoix(false);$('etat').textContent='La voix ne démarre pas sur cet appareil. Vérifiez le volume, puis touchez Écouter.'} } };
+  if(!('speechSynthesis' in window)) return void secours();
+  const u=new SpeechSynthesisUtterance(t), v=speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang));
+  u.lang='fr-FR'; u.rate=R.vit; const fr=v.find(x=>/fr.FR/i.test(x.lang)&&x.default)||v.find(x=>/fr.FR/i.test(x.lang))||v[0]; if(fr) u.voice=fr;
+  u.onstart=()=>{parti=true}; u.onend=()=>{if(moi===tour)etatVoix(false)}; u.onerror=secours;
+  setTimeout(()=>{ try{speechSynthesis.speak(u)}catch{secours()} },60); setTimeout(secours,2500); dire.u=u;
+}
+
+/* ---------- écran allumé ---------- */
+let verrou=null;
+async function veille(){ if(!cur||verrou||document.hidden) return;
+  try{ verrou=await navigator.wakeLock.request('screen'); verrou.addEventListener('release',()=>{verrou=null}) }
+  catch{ if(!lire('veille',0)){garder('veille',1);$('etat').textContent='L’écran peut s’éteindre tout seul. Pour l’éviter : Réglages, Luminosité et affichage, Verrouillage automatique, Jamais.'} } }
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)veille()});
+
+/* ---------- mes reprises : gardées sur le téléphone et, si possible, en ligne pour les autres appareils ---------- */
+const propre=(r,quand)=>({id:'u'+r.id,mien:true,nom:r.nom,arene:r.arene,mouvements:r.mouvements,reglages:r.reglages,formation:r.formation,ffe:r.ffe,quand});
+async function ajouter(fichiers){
+  const ok=[],non=[]; message='';
+  for(const f of fichiers){
+    try{ const d=JSON.parse(await f.text()); if(!d||!Array.isArray(d.mouvements)||d.format) throw 0;
+      const e=JSON.parse(JSON.stringify(propre(Model.normaliser(d),Date.now()))); MES=[e].concat(MES.filter(x=>x.id!==e.id)); ok.push(e.nom);
+      if(base) await base.doc(e.id).set({json:JSON.stringify(e),quand:e.quand}).catch(()=>{message='enligne'});
+    }catch{ non.push(f.name) }
+  }
+  garder('mes',MES);
+  message=(ok.length?ok.join(', ')+(ok.length>1?' : ajoutées.':' : ajoutée.')+'':'')+(non.length?' '+non.join(', ')+' : ce n’est pas un fichier .reprise.':'');
+  R.onglet='Mes reprises'; lister();
+}
+async function enLigne(){
+  const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]); const id=db&&user&&await user.id(); if(!id) return;
+  base=db.collection('data/users/'+id); let premier=true;
+  base.onSnapshot(s=>{
+    const L=s.docs.map(d=>{try{return JSON.parse(d.data().json)}catch{return null}}).filter(Boolean);
+    if(s.metadata&&s.metadata.fromCache&&!L.length) return;
+    if(premier){premier=false; MES.filter(e=>!L.some(x=>x.id===e.id)).forEach(e=>{ if(!lire('envoye',[]).includes(e.id)){L.push(e);base.doc(e.id).set({json:JSON.stringify(e),quand:e.quand||0}).catch(()=>{})} })}
+    MES=L.sort((a,b)=>(b.quand||0)-(a.quand||0)); garder('mes',MES); garder('envoye',MES.map(e=>e.id)); if(!cur) lister();
+  },e=>console.warn(e));
+}
+
+/* ---------- gestes ---------- */
+$('onglets').onclick=e=>{const b=e.target.closest('[data-o]');if(b){message='';R.onglet=b.dataset.o;$('cherche').value='';sauver();lister();$('liste').scrollTop=0}};
+$('cherche').oninput=lister;
+$('reprendre').onclick=()=>ouvrir(R.id,R.i);
+$('liste').onclick=e=>{
+  const o=e.target.closest('[data-id]'), r=e.target.closest('[data-r]'); if(o) return ouvrir(o.dataset.id,0); if(!r) return;
+  if(!r.classList.contains('sur')){r.classList.add('sur');r.textContent='Confirmer';return}
+  MES=MES.filter(x=>x.id!==r.dataset.r);garder('mes',MES);if(base)base.doc(r.dataset.r).delete().catch(()=>{});lister();
+};
+$('liste').onchange=e=>{if(e.target.id==='fichier')ajouter([...e.target.files])};
+$('suivant').onclick=()=>aller(R.i>=pas.length?0:R.i+1);
+$('precedent').onclick=()=>aller(R.i-1);
+$('ecouter').onclick=()=>parle?taire():dire();
+$('auto').onclick=()=>{R.auto=!R.auto;sauver();montrer();R.auto&&R.i<pas.length?dire():taire()};
+$('vitesse').onclick=()=>{R.vit={0.8:1,1:1.2,1.2:0.8}[R.vit]||1;sauver();montrer()};
+$('planBtn').onclick=()=>{R.plan=!R.plan;sauver();montrer()};
+$('moins').onclick=()=>{R.t=Math.max(.7,+(R.t-.15).toFixed(2));sauver();montrer()};
+$('plus').onclick=()=>{R.t=Math.min(1.75,+(R.t+.15).toFixed(2));sauver();montrer()};
+$('quitter').onclick=()=>{history.replaceState(null,'','#accueil');fermer()};
+$('somBtn').onclick=()=>{$('sommaire').querySelector('ol').innerHTML=pas.map((p,i)=>'<li><button data-i="'+i+'" class="'+(i===R.i?'ici':'')+'"><b>'+p.n+'</b><span>'+court(p)+'</span></button></li>').join('');$('sommaire').showModal();const c=$('sommaire').querySelector('.ici');c&&c.scrollIntoView({block:'center'})};
+$('sommaire').onclick=e=>{const b=e.target.closest('[data-i]');if(b){$('sommaire').close();aller(+b.dataset.i)}else if(e.target===$('sommaire')||e.target.id==='fermer')$('sommaire').close()};
+addEventListener('hashchange',()=>{if(cur&&location.hash!=='#dictee')fermer()});
+addEventListener('keydown',e=>{if(!cur||$('sommaire').open)return;if(['ArrowRight','PageDown'].includes(e.key))$('suivant').click();if(['ArrowLeft','PageUp'].includes(e.key)&&R.i)$('precedent').click()});
+
+/* ---------- application : tout est gardé dans le téléphone ---------- */
+const installee=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const pret=t=>{$('pret').textContent=t;$('pret').hidden=!t};
+if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>pret(installee?'':'Pour l’installer : touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite l’application une première fois avec internet.')).catch(()=>pret('L’usage sans internet n’est pas disponible ici.'));
+else pret('L’usage sans internet n’est pas disponible ici.');
+
+/* ---------- démarrage ---------- */
+fetch('reprises.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{FFE=d;lister();if(location.hash==='#dictee'&&R.id)ouvrir(R.id,R.i)}).catch(()=>{message='Les reprises FFE n’ont pas pu être chargées. Vérifiez la connexion, puis rouvrez la page.';lister()});
+if(window.claude&&claude.use){claude.use('tts').then(t=>{tts=t}).catch(()=>{});enLigne().catch(e=>console.warn(e))}
+}
+</script>
+</body>
+</html>
