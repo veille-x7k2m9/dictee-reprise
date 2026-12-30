@@ -117,7 +117,7 @@ h1{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em}
 <script src="geometry.js"></script><script src="model.js"></script><script src="library.js"></script><script src="arena-view.js"></script>
 <script>
 {
-const ANDROID=/android/i.test(navigator.userAgent);
+const ANDROID=/android/i.test(navigator.userAgent), IOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem('dictee.'+k))??d}catch{return d}};
 const garder=(k,v)=>{try{localStorage.setItem('dictee.'+k,JSON.stringify(v))}catch{}};
@@ -212,7 +212,7 @@ function lister(){
   const mien=!q&&R.onglet==='Mes reprises', L=q?toutes().filter(e=>plat(q).split(/\s+/).every(m=>plat(e.nom+' '+(e.serie||'')).includes(m))):mien?MES:FFE.filter(e=>e.serie===R.onglet);
   $('liste').innerHTML=(message?'<p id="msg" role="status">'+esc(message)+'</p>':'')+(mien?'<label class="ajout">Ajouter un fichier .reprise<input type="file" id="fichier" multiple></label><p class="aide">Dans Atelier de Reprises, menu Fichier, Exporter un fichier .reprise. '+(ANDROID?'Envoyez-le sur le téléphone, par exemple par mail, enregistrez-le dans Téléchargements, puis ajoutez-le ici.':'Envoyez-le sur l’iPhone, par exemple par mail ou AirDrop, enregistrez-le dans Fichiers, puis ajoutez-le ici.')+'</p>':'')+
     L.map(e=>'<div class="rang"><button class="ouvre" data-id="'+esc(e.id)+'">'+esc(e.nom)+'<small>'+(e.etapes?e.etapes.length+' mouvements'+(e.version?', protocole du '+esc(e.version):''):(e.mouvements||[]).length+' mouvements')+'</small></button>'+(e.mien?'<button class="retire" data-r="'+esc(e.id)+'">Retirer</button>':'')+'</div>').join('')+
-    (!L.length&&!mien?'<p class="aide">Aucune reprise trouvée.</p>':'');
+    (!L.length&&!mien?'<p class="aide">Aucune reprise trouvée.</p>':'')+'<p class="aide">Version 3</p>';
 }
 
 /* ---------- voix ---------- */
@@ -222,18 +222,43 @@ function texteLu(p){
   return p.l.map(a=>(a[0]&&!p.dansTexte?LU(a[0])+'. ':'')+a[1]).join('. ').replace(/(\d+)\s?m\b/g,'$1 mètres').replace(/1\/2 /g,'demi ').replace(/1\/4 /g,'quart de ').replace(/3°/g,'troisième').replace(/4°/g,'quatrième').replace(/\.\s*\./g,'.').replace(/\s+/g,' ');
 }
 function etatVoix(b){parle=b;$('ecouter').lastElementChild.textContent=b?'Arrêter':'Écouter'}
-function taire(){tour++;try{speechSynthesis.cancel()}catch{}try{tts&&tts.stop()}catch{}etatVoix(false)}
-function dire(){
-  taire(); const moi=tour, t=texteLu(pas[R.i]); let parti=false; $('etat').textContent=''; etatVoix(true);
-  const secours=async()=>{ if(moi!==tour||parti)return; parti=true; try{speechSynthesis.cancel()}catch{}
-    try{ if(!tts) throw 0; await tts.speak(t,{language:'fr',rate:R.vit}); if(moi===tour) etatVoix(false) }
-    catch{ if(moi===tour){etatVoix(false);$('etat').textContent='La voix ne démarre pas. Vérifiez le volume, puis touchez Écouter.'+(ANDROID?' Sinon, cherchez « Synthèse vocale » dans les Réglages du téléphone et installez la voix française.':'')} } };
-  if(!('speechSynthesis' in window)) return void secours();
-  const u=new SpeechSynthesisUtterance(t), v=speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang));
-  u.lang='fr-FR'; u.rate=R.vit; const ici=v.filter(x=>x.localService); if(ici.length) v.splice(0,v.length,...ici); const fr=v.find(x=>/fr.FR/i.test(x.lang)&&x.default)||v.find(x=>/fr.FR/i.test(x.lang))||v[0]; if(fr) u.voice=fr;
-  u.onstart=()=>{parti=true}; u.onend=()=>{if(moi===tour)etatVoix(false)}; u.onerror=secours;
-  setTimeout(()=>{ try{speechSynthesis.speak(u)}catch{secours()} },60); setTimeout(secours,8000); dire.u=u;
+/* iPhone : la première lecture n'est acceptée que lancée dans le toucher lui-même, sans délai.
+   Ensuite, si une lecture était en cours, on laisse à la voix le temps de s'arrêter. */
+let debloque=false, simple=false, arrete=0;
+const SY=window.speechSynthesis;
+try{SY&&SY.getVoices()}catch{}
+/* iPhone en mode silencieux : un très court son muet, lancé dans le toucher juste avant la voix, fait passer la page en « lecture »,
+   comme une musique. Constaté par d'autres sur un vrai iPhone ; sans effet ailleurs. */
+let blanc=null;
+function passerSilencieux(){
+  if(!IOS) return;
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  try{ if(!blanc){ const n=2205, b=new Uint8Array(44+n*2), d=new DataView(b.buffer), m=(p,x)=>[...x].forEach((c,i)=>b[p+i]=c.charCodeAt(0));
+      m(0,'RIFF');d.setUint32(4,36+n*2,true);m(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,22050,true);d.setUint32(28,44100,true);d.setUint16(32,2,true);d.setUint16(34,16,true);m(36,'data');d.setUint32(40,n*2,true);
+      blanc=new Audio('data:audio/wav;base64,'+btoa(String.fromCharCode(...b))); blanc.setAttribute('playsinline',''); }
+    blanc.currentTime=0; const p=blanc.play(); p&&p.catch(()=>{}); }catch{}
 }
+function taire(){tour++;try{if(SY.speaking||SY.pending){SY.cancel();arrete=Date.now()}}catch{}try{tts&&tts.stop()}catch{}etatVoix(false)}
+const AIDE_SON=ANDROID?'montez le volume multimédia et vérifiez le Bluetooth':IOS?'désactivez le mode silencieux, montez le volume pendant la lecture et vérifiez le Bluetooth':'vérifiez le volume';
+function dire(){
+  passerSilencieux(); taire(); const occupe=Date.now()-arrete<150; const moi=tour, t=texteLu(pas[R.i]); let parti=false, debut=0; $('etat').textContent=''; etatVoix(true);
+  const echec=()=>{ etatVoix(false); debloque=false; simple=!simple;
+    $('etat').textContent='La voix n’a pas démarré. Touchez Écouter une nouvelle fois. Si rien ne vient, '+AIDE_SON+'. '+(ANDROID?'Sinon, cherchez « Synthèse vocale » dans les Réglages du téléphone et installez la voix française.':IOS?'Sinon, cherchez « Voix » dans Réglages, Accessibilité, et téléchargez une voix française.':'') };
+  const secours=async()=>{ if(moi!==tour||parti)return; parti=true; try{SY.cancel()}catch{}
+    try{ if(!tts) throw 0; await tts.speak(t,{language:'fr',rate:R.vit}); if(moi===tour) etatVoix(false) }catch{ if(moi===tour) echec() } };
+  if(!SY||!('SpeechSynthesisUtterance' in window)) return void secours();
+  const u=new SpeechSynthesisUtterance(t); u.lang='fr-FR'; u.rate=R.vit; u.volume=1;
+  if(!simple){ let v=[]; try{v=SY.getVoices().filter(v=>/^fr/i.test(v.lang))}catch{}
+    const ici=v.filter(x=>x.localService); if(ici.length) v=ici;                     // la voix du téléphone marche sans internet
+    const fr=v.find(x=>/fr.FR/i.test(x.lang)&&x.default)||v.find(x=>/fr.FR/i.test(x.lang)&&/thomas|audrey|aur[ée]lie|marie/i.test(x.name))||v.find(x=>/fr.FR/i.test(x.lang))||v[0]; if(fr) u.voice=fr; }
+  u.onstart=()=>{ if(moi!==tour)return; parti=debloque=true; debut=Date.now(); const n=lire('aideson',0); if(n<4){garder('aideson',n+1);$('etat').textContent='Lecture en cours. Pas de son ? '+AIDE_SON.charAt(0).toUpperCase()+AIDE_SON.slice(1)+'.'} };
+  u.onend=()=>{ if(moi!==tour)return; if(!debut||(t.length>30&&Date.now()-debut<250)){parti=false;return void secours()} etatVoix(false); if(/^Lecture/.test($('etat').textContent))$('etat').textContent='' };
+  u.onerror=()=>{ if(moi!==tour)return; parti=false; secours() };
+  const lancer=()=>{ if(moi!==tour)return; try{SY.resume();SY.speak(u)}catch{secours()} };
+  dire.u=u; if(debloque&&occupe) setTimeout(lancer,120); else lancer();
+  setTimeout(secours,tts?2500:6000);
+}
+document.addEventListener('visibilitychange',()=>{debloque=false});
 
 /* ---------- écran allumé ---------- */
 let verrou=null;
@@ -302,6 +327,12 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();invite=e;conseil()
 addEventListener('appinstalled',()=>{invite=null;conseil();pret('Application installée. Ouvrez-la avec son icône « Dictée ».')});
 $('installer').onclick=async()=>{const i=invite;if(!i)return;invite=null;await i.prompt();conseil()};
 if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+/* nouvelle version : cherchée à chaque retour dans l'application, montrée tout de suite sauf pendant une dictée */
+if('serviceWorker' in navigator){
+  let ancien=!!navigator.serviceWorker.controller, neuf=false; const passer=()=>{if(neuf&&!cur){neuf=false;location.reload()}};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(ancien){neuf=true;passer()}ancien=true});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){passer();navigator.serviceWorker.getRegistration().then(g=>g&&g.update()).catch(()=>{})}});
+}
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{prete=true;conseil()}).catch(()=>pret('L’usage sans internet n’est pas disponible ici.'));
 else pret('L’usage sans internet n’est pas disponible ici.');
 
