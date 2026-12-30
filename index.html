@@ -200,7 +200,7 @@ function ouvrir(id,i){
   const e=toutes().find(x=>x.id===id); if(!e) return;
   let L; try{L=preparer(e)}catch(x){console.warn(x);L=[]}
   if(!L.length){message='Cette reprise ne contient aucun mouvement.';lister();return}
-  message='';cur=e;pas=L;R.id=id;R.i=Math.min(i||0,L.length);sauver();$('etat').textContent='';
+  message='';cur=e;pas=L;chargerSons(e.id);R.id=id;R.i=Math.min(i||0,L.length);sauver();$('etat').textContent='';
   $('accueil').hidden=true;$('dictee').hidden=false;if(location.hash!=='#dictee')location.hash='dictee';montrer();veille();
 }
 function fermer(){taire();if(R.i>=pas.length){R.i=0;sauver()}try{verrou&&verrou.release()}catch{}verrou=null;cur=null;$('sommaire').open&&$('sommaire').close();$('dictee').hidden=true;$('accueil').hidden=false;lister()}
@@ -211,8 +211,8 @@ function lister(){
   if(l) $('reprendre').innerHTML=esc(l.nom)+'<small>Reprendre au mouvement '+(R.i+1)+'</small>';
   const mien=!q&&R.onglet==='Mes reprises', L=q?toutes().filter(e=>plat(q).split(/\s+/).every(m=>plat(e.nom+' '+(e.serie||'')).includes(m))):mien?MES:FFE.filter(e=>e.serie===R.onglet);
   $('liste').innerHTML=(message?'<p id="msg" role="status">'+esc(message)+'</p>':'')+(mien?'<label class="ajout">Ajouter un fichier .reprise<input type="file" id="fichier" multiple></label><p class="aide">Dans Atelier de Reprises, menu Fichier, Exporter un fichier .reprise. '+(ANDROID?'Envoyez-le sur le téléphone, par exemple par mail, enregistrez-le dans Téléchargements, puis ajoutez-le ici.':'Envoyez-le sur l’iPhone, par exemple par mail ou AirDrop, enregistrez-le dans Fichiers, puis ajoutez-le ici.')+'</p>':'')+
-    L.map(e=>'<div class="rang"><button class="ouvre" data-id="'+esc(e.id)+'">'+esc(e.nom)+'<small>'+(e.etapes?e.etapes.length+' mouvements'+(e.version?', protocole du '+esc(e.version):''):(e.mouvements||[]).length+' mouvements')+'</small></button>'+(e.mien?'<button class="retire" data-r="'+esc(e.id)+'">Retirer</button>':'')+'</div>').join('')+
-    (!L.length&&!mien?'<p class="aide">Aucune reprise trouvée.</p>':'')+'<p class="aide">Version 3</p>';
+    L.map(e=>'<div class="rang"><button class="ouvre" data-id="'+esc(e.id)+'">'+esc(e.nom)+'<small>'+(e.etapes?e.etapes.length+' mouvements'+(SONS.has(e.id)?', voix enregistrée':'')+(e.version?', protocole du '+esc(e.version):''):(e.mouvements||[]).length+' mouvements')+'</small></button>'+(e.mien?'<button class="retire" data-r="'+esc(e.id)+'">Retirer</button>':'')+'</div>').join('')+
+    (!L.length&&!mien?'<p class="aide">Aucune reprise trouvée.</p>':'')+'<p class="aide">Version 4. Voix enregistrée : Piper, corpus SIWIS, licence CC BY 4.0.</p>';
 }
 
 /* ---------- voix ---------- */
@@ -222,6 +222,24 @@ function texteLu(p){
   return p.l.map(a=>(a[0]&&!p.dansTexte?LU(a[0])+'. ':'')+a[1]).join('. ').replace(/(\d+)\s?m\b/g,'$1 mètres').replace(/1\/2 /g,'demi ').replace(/1\/4 /g,'quart de ').replace(/3°/g,'troisième').replace(/4°/g,'quatrième').replace(/\.\s*\./g,'.').replace(/\s+/g,' ');
 }
 function etatVoix(b){parle=b;$('ecouter').lastElementChild.textContent=b?'Arrêter':'Écouter'}
+/* phrases enregistrées : lues comme une musique, donc audibles sur iPhone même en mode silencieux */
+const SONS=new Set(["ffe028"]);
+let sons={}, lecteur=null;
+async function chargerSons(id){
+  Object.values(sons).forEach(u=>URL.revokeObjectURL(u)); sons={}; if(!SONS.has(id)) return;
+  try{ const q=await fetch('voix/'+id+'.voix'); if(!q.ok) throw q.status; const b=await q.arrayBuffer(), n=new DataView(b).getUint32(0), S={};
+    for(const [t,d,l] of JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)))) S[t]=URL.createObjectURL(new Blob([new Uint8Array(b,4+n+d,l)],{type:'audio/mpeg'}));
+    if(cur&&cur.id===id) sons=S; }catch(x){console.warn('voix',x)}
+}
+function lireSon(t,moi){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  if(!lecteur){lecteur=new Audio();lecteur.setAttribute('playsinline','')}
+  try{if(navigator.mediaSession)navigator.mediaSession.metadata=new MediaMetadata({title:cur.nom,artist:'Dictée'})}catch{}
+  const rate=()=>{ if(moi!==tour)return; delete sons[t]; dire() };                    // fichier illisible : voix du téléphone
+  lecteur.onended=()=>{if(moi===tour)etatVoix(false)}; lecteur.onerror=rate;
+  lecteur.src=sons[t]; lecteur.defaultPlaybackRate=lecteur.playbackRate=R.vit; const p=lecteur.play(); if(p) p.catch(e=>{if(e.name!=='AbortError')rate()});
+}
+
 /* iPhone : la première lecture n'est acceptée que lancée dans le toucher lui-même, sans délai.
    Ensuite, si une lecture était en cours, on laisse à la voix le temps de s'arrêter. */
 let debloque=false, simple=false, arrete=0;
@@ -238,10 +256,11 @@ function passerSilencieux(){
       blanc=new Audio('data:audio/wav;base64,'+btoa(String.fromCharCode(...b))); blanc.setAttribute('playsinline',''); }
     blanc.currentTime=0; const p=blanc.play(); p&&p.catch(()=>{}); }catch{}
 }
-function taire(){tour++;try{if(SY.speaking||SY.pending){SY.cancel();arrete=Date.now()}}catch{}try{tts&&tts.stop()}catch{}etatVoix(false)}
+function taire(){tour++;try{lecteur&&lecteur.pause()}catch{}try{if(SY.speaking||SY.pending){SY.cancel();arrete=Date.now()}}catch{}try{tts&&tts.stop()}catch{}etatVoix(false)}
 const AIDE_SON=ANDROID?'montez le volume multimédia et vérifiez le Bluetooth':IOS?'désactivez le mode silencieux, montez le volume pendant la lecture et vérifiez le Bluetooth':'vérifiez le volume';
 function dire(){
   passerSilencieux(); taire(); const occupe=Date.now()-arrete<150; const moi=tour, t=texteLu(pas[R.i]); let parti=false, debut=0; $('etat').textContent=''; etatVoix(true);
+  if(sons[t]) return void lireSon(t,moi);
   const echec=()=>{ etatVoix(false); debloque=false; simple=!simple;
     $('etat').textContent='La voix n’a pas démarré. Touchez Écouter une nouvelle fois. Si rien ne vient, '+AIDE_SON+'. '+(ANDROID?'Sinon, cherchez « Synthèse vocale » dans les Réglages du téléphone et installez la voix française.':IOS?'Sinon, cherchez « Voix » dans Réglages, Accessibilité, et téléchargez une voix française.':'') };
   const secours=async()=>{ if(moi!==tour||parti)return; parti=true; try{SY.cancel()}catch{}
