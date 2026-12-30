@@ -68,7 +68,7 @@ h1{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em}
 #suite{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--sable)}
 #suite span{color:var(--doux);font-size:15px}#suite p{margin:2px 0 0;font-size:calc(18px*var(--t));line-height:1.3}
 #etat{margin:0;padding:8px 0;font-size:15px;color:var(--doux)}#etat:empty{display:none}
-#pied{flex:none;display:grid;grid-template-columns:1fr 1fr 2.3fr;gap:8px;padding-top:8px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--trait)}
+#pied{flex:none;display:grid;grid-template-columns:1fr 2.6fr;gap:8px;padding-top:8px;padding-bottom:max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--trait)}
 #pied button{height:84px;border:2px solid var(--trait);font-weight:700;font-size:15px;line-height:1.2;padding:0 4px}
 #pied svg{display:block;margin:0 auto 4px;width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 #suivant{background:var(--or);color:#14201a;border-color:var(--or)!important;font-size:23px!important}
@@ -102,12 +102,11 @@ h1{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em}
   <div id="barre" class="g"><button id="quitter">Quitter</button><b id="titre"></b><button id="somBtn" aria-label="Voir tous les mouvements"></button></div>
   <div id="avance"><i></i></div>
   <div id="outils" class="g">
-    <button id="auto" aria-pressed="false">Voix auto</button><button id="vitesse">Voix normale</button><button id="planBtn" aria-pressed="true">Plan</button><button id="moins" aria-label="Texte plus petit">A−</button><button id="plus" aria-label="Texte plus grand">A+</button>
+    <button id="planBtn" aria-pressed="true">Plan</button><button id="moins" aria-label="Texte plus petit">A−</button><button id="plus" aria-label="Texte plus grand">A+</button>
   </div>
   <div id="scene" class="g"><p id="etat" role="status"></p><div id="dit" aria-live="polite"></div><div id="plan"></div><div id="suite"></div></div>
   <div id="pied" class="g">
     <button id="precedent"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Retour</button>
-    <button id="ecouter"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4zM17 9a4.5 4.5 0 010 6M19.5 6.5a8 8 0 010 11"/></svg><span>Écouter</span></button>
     <button id="suivant">Suivant</button>
   </div>
 </main>
@@ -117,11 +116,11 @@ h1{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em}
 <script src="geometry.js"></script><script src="model.js"></script><script src="library.js"></script><script src="arena-view.js"></script>
 <script>
 {
-const ANDROID=/android/i.test(navigator.userAgent), IOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+const ANDROID=/android/i.test(navigator.userAgent);
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem('dictee.'+k))??d}catch{return d}};
 const garder=(k,v)=>{try{localStorage.setItem('dictee.'+k,JSON.stringify(v))}catch{}};
-const R=Object.assign({t:1,auto:false,plan:true,vit:1,onglet:'Club',id:null,i:0},lire('reglages',{}));
+const R=Object.assign({t:1,plan:true,onglet:'Club',id:null,i:0},lire('reglages',{}));
 const sauver=()=>garder('reglages',R);
 const ONGLETS=['Mes reprises','Club','Poney','Amateur','Para-dressage'];
 let FFE=[], MES=lire('mes',[]), cur=null, pas=[], calc=null, rep=null, base=null, message='';
@@ -172,7 +171,7 @@ function preparer(e){
   return M.map((m,i)=>i).sort((a,b)=>calc?calc.mouvements[a].t0-calc.mouvements[b].t0||a-b:a-b).map((i,k)=>{
     const m=M[i], L=[m.depart,m.arrivee].map(p=>lieu(p,ar)).filter(p=>p&&LETTRE.test(p)).filter((x,j,t)=>t.indexOf(x)===j).join(' ');
     const pour=FM.type!=='solo'&&!Model.cibleTous(m)?Model.libelleCible(FM,m)+' : ':'';
-    return {n:k+1,l:[[L,pour+phrase(m,ar)]],mv:[i],note:m.note||'',dansTexte:true};
+    return {n:k+1,l:[[L,pour+phrase(m,ar)]],mv:[i],note:m.note||''};
   });
 }
 
@@ -184,9 +183,8 @@ function montrer(){
   $('titre').textContent=cur.nom; $('somBtn').textContent=fin?'Fin':(R.i+1)+' / '+pas.length;
   $('avance').firstChild.style.width=(R.i/pas.length*100)+'%';
   $('dictee').style.setProperty('--t',R.t);
-  $('precedent').disabled=R.i===0; $('ecouter').disabled=fin; $('suivant').textContent=fin?'Recommencer':R.i===pas.length-1?'Terminer':'Suivant';
-  $('auto').setAttribute('aria-pressed',R.auto); $('planBtn').setAttribute('aria-pressed',R.plan);
-  $('vitesse').textContent={0.8:'Voix lente',1:'Voix normale',1.2:'Voix rapide'}[R.vit];
+  $('precedent').disabled=R.i===0; $('suivant').textContent=fin?'Recommencer':R.i===pas.length-1?'Terminer':'Suivant';
+  $('planBtn').setAttribute('aria-pressed',R.plan);
   if(fin){ $('dit').className='';$('dit').innerHTML='<div class="ligne"><p class="dit">Reprise terminée</p><p class="note">'+pas.length+' mouvements dictés.</p></div>';$('plan').innerHTML='';$('suite').hidden=true;return }
   $('dit').className=p.l.reduce((n,a)=>n+a[1].length,0)>95||p.l.length>3?'long':'';
   $('dit').innerHTML=p.l.map(a=>'<div class="ligne">'+(a[0]?'<div class="lettres">'+plaques(a[0])+'</div>':'')+'<p class="dit">'+esc(a[1])+'</p></div>').join('')+(p.note?'<p class="note">'+esc(p.note)+'</p>':'');
@@ -194,16 +192,16 @@ function montrer(){
   const s=pas[R.i+1]; $('suite').hidden=!s; if(s) $('suite').innerHTML='<span>Ensuite</span><p>'+court(s)+'</p>';
   $('scene').scrollTop=0;
 }
-function aller(i){ taire(); R.i=Math.max(0,Math.min(pas.length,i)); sauver(); montrer(); if(R.auto&&R.i<pas.length) dire(); }
+function aller(i){ R.i=Math.max(0,Math.min(pas.length,i)); sauver(); montrer(); }
 const toutes=()=>MES.concat(FFE);
 function ouvrir(id,i){
   const e=toutes().find(x=>x.id===id); if(!e) return;
   let L; try{L=preparer(e)}catch(x){console.warn(x);L=[]}
   if(!L.length){message='Cette reprise ne contient aucun mouvement.';lister();return}
-  message='';cur=e;pas=L;chargerSons(e.id);R.id=id;R.i=Math.min(i||0,L.length);sauver();$('etat').textContent='';
+  message='';cur=e;pas=L;R.id=id;R.i=Math.min(i||0,L.length);sauver();$('etat').textContent='';
   $('accueil').hidden=true;$('dictee').hidden=false;if(location.hash!=='#dictee')location.hash='dictee';montrer();veille();
 }
-function fermer(){taire();if(R.i>=pas.length){R.i=0;sauver()}try{verrou&&verrou.release()}catch{}verrou=null;cur=null;$('sommaire').open&&$('sommaire').close();$('dictee').hidden=true;$('accueil').hidden=false;lister()}
+function fermer(){if(R.i>=pas.length){R.i=0;sauver()}try{verrou&&verrou.release()}catch{}verrou=null;cur=null;$('sommaire').open&&$('sommaire').close();$('dictee').hidden=true;$('accueil').hidden=false;lister()}
 function lister(){
   const q=$('cherche').value.trim().toLowerCase(), plat=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   $('onglets').innerHTML=ONGLETS.map(o=>'<button data-o="'+o+'" aria-pressed="'+(!q&&o===R.onglet)+'">'+o+'</button>').join('');
@@ -211,73 +209,9 @@ function lister(){
   if(l) $('reprendre').innerHTML=esc(l.nom)+'<small>Reprendre au mouvement '+(R.i+1)+'</small>';
   const mien=!q&&R.onglet==='Mes reprises', L=q?toutes().filter(e=>plat(q).split(/\s+/).every(m=>plat(e.nom+' '+(e.serie||'')).includes(m))):mien?MES:FFE.filter(e=>e.serie===R.onglet);
   $('liste').innerHTML=(message?'<p id="msg" role="status">'+esc(message)+'</p>':'')+(mien?'<label class="ajout">Ajouter un fichier .reprise<input type="file" id="fichier" multiple></label><p class="aide">Dans Atelier de Reprises, menu Fichier, Exporter un fichier .reprise. '+(ANDROID?'Envoyez-le sur le téléphone, par exemple par mail, enregistrez-le dans Téléchargements, puis ajoutez-le ici.':'Envoyez-le sur l’iPhone, par exemple par mail ou AirDrop, enregistrez-le dans Fichiers, puis ajoutez-le ici.')+'</p>':'')+
-    L.map(e=>'<div class="rang"><button class="ouvre" data-id="'+esc(e.id)+'">'+esc(e.nom)+'<small>'+(e.etapes?e.etapes.length+' mouvements'+(SONS.has(e.id)?', voix enregistrée':'')+(e.version?', protocole du '+esc(e.version):''):(e.mouvements||[]).length+' mouvements')+'</small></button>'+(e.mien?'<button class="retire" data-r="'+esc(e.id)+'">Retirer</button>':'')+'</div>').join('')+
-    (!L.length&&!mien?'<p class="aide">Aucune reprise trouvée.</p>':'')+'<p class="aide">Version 4. Voix enregistrée : Piper, corpus SIWIS, licence CC BY 4.0.</p>';
+    L.map(e=>'<div class="rang"><button class="ouvre" data-id="'+esc(e.id)+'">'+esc(e.nom)+'<small>'+(e.etapes?e.etapes.length+' mouvements'+(e.version?', protocole du '+esc(e.version):''):(e.mouvements||[]).length+' mouvements')+'</small></button>'+(e.mien?'<button class="retire" data-r="'+esc(e.id)+'">Retirer</button>':'')+'</div>').join('')+
+    (!L.length&&!mien?'<p class="aide">Aucune reprise trouvée.</p>':'')+'<p class="aide">Version 5</p>';
 }
-
-/* ---------- voix ---------- */
-let tts=null, tour=0, parle=false;
-const LU=s=>s.replace(/[A-Z()]{2,}/g,w=>[...w].filter(c=>/[A-Z]/.test(c)).join(', '));
-function texteLu(p){
-  return p.l.map(a=>(a[0]&&!p.dansTexte?LU(a[0])+'. ':'')+a[1]).join('. ').replace(/(\d+)\s?m\b/g,'$1 mètres').replace(/1\/2 /g,'demi ').replace(/1\/4 /g,'quart de ').replace(/3°/g,'troisième').replace(/4°/g,'quatrième').replace(/\.\s*\./g,'.').replace(/\s+/g,' ');
-}
-function etatVoix(b){parle=b;$('ecouter').lastElementChild.textContent=b?'Arrêter':'Écouter'}
-/* phrases enregistrées : lues comme une musique, donc audibles sur iPhone même en mode silencieux */
-const SONS=new Set(["ffe028"]);
-let sons={}, lecteur=null;
-async function chargerSons(id){
-  Object.values(sons).forEach(u=>URL.revokeObjectURL(u)); sons={}; if(!SONS.has(id)) return;
-  try{ const q=await fetch('voix/'+id+'.voix'); if(!q.ok) throw q.status; const b=await q.arrayBuffer(), n=new DataView(b).getUint32(0), S={};
-    for(const [t,d,l] of JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)))) S[t]=URL.createObjectURL(new Blob([new Uint8Array(b,4+n+d,l)],{type:'audio/mpeg'}));
-    if(cur&&cur.id===id) sons=S; }catch(x){console.warn('voix',x)}
-}
-function lireSon(t,moi){
-  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
-  if(!lecteur){lecteur=new Audio();lecteur.setAttribute('playsinline','')}
-  try{if(navigator.mediaSession)navigator.mediaSession.metadata=new MediaMetadata({title:cur.nom,artist:'Dictée'})}catch{}
-  const rate=()=>{ if(moi!==tour)return; delete sons[t]; dire() };                    // fichier illisible : voix du téléphone
-  lecteur.onended=()=>{if(moi===tour)etatVoix(false)}; lecteur.onerror=rate;
-  lecteur.src=sons[t]; lecteur.defaultPlaybackRate=lecteur.playbackRate=R.vit; const p=lecteur.play(); if(p) p.catch(e=>{if(e.name!=='AbortError')rate()});
-}
-
-/* iPhone : la première lecture n'est acceptée que lancée dans le toucher lui-même, sans délai.
-   Ensuite, si une lecture était en cours, on laisse à la voix le temps de s'arrêter. */
-let debloque=false, simple=false, arrete=0;
-const SY=window.speechSynthesis;
-try{SY&&SY.getVoices()}catch{}
-/* iPhone en mode silencieux : un très court son muet, lancé dans le toucher juste avant la voix, fait passer la page en « lecture »,
-   comme une musique. Constaté par d'autres sur un vrai iPhone ; sans effet ailleurs. */
-let blanc=null;
-function passerSilencieux(){
-  if(!IOS) return;
-  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
-  try{ if(!blanc){ const n=2205, b=new Uint8Array(44+n*2), d=new DataView(b.buffer), m=(p,x)=>[...x].forEach((c,i)=>b[p+i]=c.charCodeAt(0));
-      m(0,'RIFF');d.setUint32(4,36+n*2,true);m(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,22050,true);d.setUint32(28,44100,true);d.setUint16(32,2,true);d.setUint16(34,16,true);m(36,'data');d.setUint32(40,n*2,true);
-      blanc=new Audio('data:audio/wav;base64,'+btoa(String.fromCharCode(...b))); blanc.setAttribute('playsinline',''); }
-    blanc.currentTime=0; const p=blanc.play(); p&&p.catch(()=>{}); }catch{}
-}
-function taire(){tour++;try{lecteur&&lecteur.pause()}catch{}try{if(SY.speaking||SY.pending){SY.cancel();arrete=Date.now()}}catch{}try{tts&&tts.stop()}catch{}etatVoix(false)}
-const AIDE_SON=ANDROID?'montez le volume multimédia et vérifiez le Bluetooth':IOS?'désactivez le mode silencieux, montez le volume pendant la lecture et vérifiez le Bluetooth':'vérifiez le volume';
-function dire(){
-  passerSilencieux(); taire(); const occupe=Date.now()-arrete<150; const moi=tour, t=texteLu(pas[R.i]); let parti=false, debut=0; $('etat').textContent=''; etatVoix(true);
-  if(sons[t]) return void lireSon(t,moi);
-  const echec=()=>{ etatVoix(false); debloque=false; simple=!simple;
-    $('etat').textContent='La voix n’a pas démarré. Touchez Écouter une nouvelle fois. Si rien ne vient, '+AIDE_SON+'. '+(ANDROID?'Sinon, cherchez « Synthèse vocale » dans les Réglages du téléphone et installez la voix française.':IOS?'Sinon, cherchez « Voix » dans Réglages, Accessibilité, et téléchargez une voix française.':'') };
-  const secours=async()=>{ if(moi!==tour||parti)return; parti=true; try{SY.cancel()}catch{}
-    try{ if(!tts) throw 0; await tts.speak(t,{language:'fr',rate:R.vit}); if(moi===tour) etatVoix(false) }catch{ if(moi===tour) echec() } };
-  if(!SY||!('SpeechSynthesisUtterance' in window)) return void secours();
-  const u=new SpeechSynthesisUtterance(t); u.lang='fr-FR'; u.rate=R.vit; u.volume=1;
-  if(!simple){ let v=[]; try{v=SY.getVoices().filter(v=>/^fr/i.test(v.lang))}catch{}
-    const ici=v.filter(x=>x.localService); if(ici.length) v=ici;                     // la voix du téléphone marche sans internet
-    const fr=v.find(x=>/fr.FR/i.test(x.lang)&&x.default)||v.find(x=>/fr.FR/i.test(x.lang)&&/thomas|audrey|aur[ée]lie|marie/i.test(x.name))||v.find(x=>/fr.FR/i.test(x.lang))||v[0]; if(fr) u.voice=fr; }
-  u.onstart=()=>{ if(moi!==tour)return; parti=debloque=true; debut=Date.now(); const n=lire('aideson',0); if(n<4){garder('aideson',n+1);$('etat').textContent='Lecture en cours. Pas de son ? '+AIDE_SON.charAt(0).toUpperCase()+AIDE_SON.slice(1)+'.'} };
-  u.onend=()=>{ if(moi!==tour)return; if(!debut||(t.length>30&&Date.now()-debut<250)){parti=false;return void secours()} etatVoix(false); if(/^Lecture/.test($('etat').textContent))$('etat').textContent='' };
-  u.onerror=()=>{ if(moi!==tour)return; parti=false; secours() };
-  const lancer=()=>{ if(moi!==tour)return; try{SY.resume();SY.speak(u)}catch{secours()} };
-  dire.u=u; if(debloque&&occupe) setTimeout(lancer,120); else lancer();
-  setTimeout(secours,tts?2500:6000);
-}
-document.addEventListener('visibilitychange',()=>{debloque=false});
 
 /* ---------- écran allumé ---------- */
 let verrou=null;
@@ -323,9 +257,6 @@ $('liste').onclick=e=>{
 $('liste').onchange=e=>{if(e.target.id==='fichier')ajouter([...e.target.files])};
 $('suivant').onclick=()=>aller(R.i>=pas.length?0:R.i+1);
 $('precedent').onclick=()=>aller(R.i-1);
-$('ecouter').onclick=()=>parle?taire():dire();
-$('auto').onclick=()=>{R.auto=!R.auto;sauver();montrer();R.auto&&R.i<pas.length?dire():taire()};
-$('vitesse').onclick=()=>{R.vit={0.8:1,1:1.2,1.2:0.8}[R.vit]||1;sauver();montrer()};
 $('planBtn').onclick=()=>{R.plan=!R.plan;sauver();montrer()};
 $('moins').onclick=()=>{R.t=Math.max(.7,+(R.t-.15).toFixed(2));sauver();montrer()};
 $('plus').onclick=()=>{R.t=Math.min(1.75,+(R.t+.15).toFixed(2));sauver();montrer()};
@@ -357,7 +288,7 @@ else pret('L’usage sans internet n’est pas disponible ici.');
 
 /* ---------- démarrage ---------- */
 fetch('reprises.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{FFE=d;lister();if(location.hash==='#dictee'&&R.id)ouvrir(R.id,R.i)}).catch(()=>{message='Les reprises FFE n’ont pas pu être chargées. Vérifiez la connexion, puis rouvrez la page.';lister()});
-if(window.claude&&claude.use){claude.use('tts').then(t=>{tts=t}).catch(()=>{});enLigne().catch(e=>console.warn(e))}
+if(window.claude&&claude.use){enLigne().catch(e=>console.warn(e))}
 }
 </script>
 </body>
