@@ -82,6 +82,7 @@ h1{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em}
 @media(max-height:480px){#pied button{height:56px}#pied svg{display:none}#outils{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #pret{margin:12px 0 0;font-size:15px;line-height:1.35}
+#installer{width:100%;margin-top:12px;padding:12px 14px;background:var(--or);color:#14201a;font-weight:700}
 </style>
 </head>
 <body>
@@ -91,6 +92,7 @@ h1{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em}
     <button id="reprendre" hidden></button>
     <input id="cherche" type="search" placeholder="Chercher, par exemple Club 2" aria-label="Chercher une reprise" autocomplete="off">
     <p id="pret" role="status">Préparation pour l’usage sans internet…</p>
+    <button id="installer" hidden>Installer l’application</button>
   </div>
   <div id="onglets" class="g"></div>
   <div id="liste" class="g"><p class="aide">Chargement des reprises…</p></div>
@@ -115,6 +117,7 @@ h1{margin:0;font-size:32px;line-height:1.05;letter-spacing:-.02em}
 <script src="geometry.js"></script><script src="model.js"></script><script src="library.js"></script><script src="arena-view.js"></script>
 <script>
 {
+const ANDROID=/android/i.test(navigator.userAgent);
 const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const lire=(k,d)=>{try{return JSON.parse(localStorage.getItem('dictee.'+k))??d}catch{return d}};
 const garder=(k,v)=>{try{localStorage.setItem('dictee.'+k,JSON.stringify(v))}catch{}};
@@ -207,7 +210,7 @@ function lister(){
   const l=toutes().find(x=>x.id===R.id); $('reprendre').hidden=!l||!(R.i>0);
   if(l) $('reprendre').innerHTML=esc(l.nom)+'<small>Reprendre au mouvement '+(R.i+1)+'</small>';
   const mien=!q&&R.onglet==='Mes reprises', L=q?toutes().filter(e=>plat(q).split(/\s+/).every(m=>plat(e.nom+' '+(e.serie||'')).includes(m))):mien?MES:FFE.filter(e=>e.serie===R.onglet);
-  $('liste').innerHTML=(message?'<p id="msg" role="status">'+esc(message)+'</p>':'')+(mien?'<label class="ajout">Ajouter un fichier .reprise<input type="file" id="fichier" multiple></label><p class="aide">Dans Atelier de Reprises, menu Fichier, Exporter un fichier .reprise. Envoyez-le sur l’iPhone, par exemple par mail ou AirDrop, enregistrez-le dans Fichiers, puis ajoutez-le ici.</p>':'')+
+  $('liste').innerHTML=(message?'<p id="msg" role="status">'+esc(message)+'</p>':'')+(mien?'<label class="ajout">Ajouter un fichier .reprise<input type="file" id="fichier" multiple></label><p class="aide">Dans Atelier de Reprises, menu Fichier, Exporter un fichier .reprise. '+(ANDROID?'Envoyez-le sur le téléphone, par exemple par mail, enregistrez-le dans Téléchargements, puis ajoutez-le ici.':'Envoyez-le sur l’iPhone, par exemple par mail ou AirDrop, enregistrez-le dans Fichiers, puis ajoutez-le ici.')+'</p>':'')+
     L.map(e=>'<div class="rang"><button class="ouvre" data-id="'+esc(e.id)+'">'+esc(e.nom)+'<small>'+(e.etapes?e.etapes.length+' mouvements'+(e.version?', protocole du '+esc(e.version):''):(e.mouvements||[]).length+' mouvements')+'</small></button>'+(e.mien?'<button class="retire" data-r="'+esc(e.id)+'">Retirer</button>':'')+'</div>').join('')+
     (!L.length&&!mien?'<p class="aide">Aucune reprise trouvée.</p>':'');
 }
@@ -224,19 +227,19 @@ function dire(){
   taire(); const moi=tour, t=texteLu(pas[R.i]); let parti=false; $('etat').textContent=''; etatVoix(true);
   const secours=async()=>{ if(moi!==tour||parti)return; parti=true; try{speechSynthesis.cancel()}catch{}
     try{ if(!tts) throw 0; await tts.speak(t,{language:'fr',rate:R.vit}); if(moi===tour) etatVoix(false) }
-    catch{ if(moi===tour){etatVoix(false);$('etat').textContent='La voix ne démarre pas sur cet appareil. Vérifiez le volume, puis touchez Écouter.'} } };
+    catch{ if(moi===tour){etatVoix(false);$('etat').textContent='La voix ne démarre pas. Vérifiez le volume, puis touchez Écouter.'+(ANDROID?' Sinon, cherchez « Synthèse vocale » dans les Réglages du téléphone et installez la voix française.':'')} } };
   if(!('speechSynthesis' in window)) return void secours();
   const u=new SpeechSynthesisUtterance(t), v=speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang));
-  u.lang='fr-FR'; u.rate=R.vit; const fr=v.find(x=>/fr.FR/i.test(x.lang)&&x.default)||v.find(x=>/fr.FR/i.test(x.lang))||v[0]; if(fr) u.voice=fr;
+  u.lang='fr-FR'; u.rate=R.vit; const ici=v.filter(x=>x.localService); if(ici.length) v.splice(0,v.length,...ici); const fr=v.find(x=>/fr.FR/i.test(x.lang)&&x.default)||v.find(x=>/fr.FR/i.test(x.lang))||v[0]; if(fr) u.voice=fr;
   u.onstart=()=>{parti=true}; u.onend=()=>{if(moi===tour)etatVoix(false)}; u.onerror=secours;
-  setTimeout(()=>{ try{speechSynthesis.speak(u)}catch{secours()} },60); setTimeout(secours,2500); dire.u=u;
+  setTimeout(()=>{ try{speechSynthesis.speak(u)}catch{secours()} },60); setTimeout(secours,8000); dire.u=u;
 }
 
 /* ---------- écran allumé ---------- */
 let verrou=null;
 async function veille(){ if(!cur||verrou||document.hidden) return;
   try{ verrou=await navigator.wakeLock.request('screen'); verrou.addEventListener('release',()=>{verrou=null}) }
-  catch{ if(!lire('veille',0)){garder('veille',1);$('etat').textContent='L’écran peut s’éteindre tout seul. Pour l’éviter : Réglages, Luminosité et affichage, Verrouillage automatique, Jamais.'} } }
+  catch{ if(!lire('veille',0)){garder('veille',1);$('etat').textContent=ANDROID?'L’écran peut s’éteindre tout seul. Pour l’éviter, allongez le délai de mise en veille dans les Réglages, partie Affichage.':'L’écran peut s’éteindre tout seul. Pour l’éviter : Réglages, Luminosité et affichage, Verrouillage automatique, Jamais.'} } }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)veille()});
 
 /* ---------- mes reprises : gardées sur le téléphone et, si possible, en ligne pour les autres appareils ---------- */
@@ -291,8 +294,15 @@ addEventListener('keydown',e=>{if(!cur||$('sommaire').open)return;if(['ArrowRigh
 /* ---------- application : tout est gardé dans le téléphone ---------- */
 const installee=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
 const pret=t=>{$('pret').textContent=t;$('pret').hidden=!t};
+/* Android : Chrome propose lui-même l'installation, on l'offre sur un bouton */
+let invite=null, prete=false;
+const conseil=()=>{ $('installer').hidden=!invite; if(!prete) return;
+  pret(installee?'':invite?'Installez l’application pour l’utiliser sans internet.':ANDROID?'Pour l’installer : ouvrez cette page dans Chrome, touchez le menu ⋮, puis « Ajouter à l’écran d’accueil » ou « Installer l’application ».':'Pour l’installer : touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite l’application une première fois avec internet.') };
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();invite=e;conseil()});
+addEventListener('appinstalled',()=>{invite=null;conseil();pret('Application installée. Ouvrez-la avec son icône « Dictée ».')});
+$('installer').onclick=async()=>{const i=invite;if(!i)return;invite=null;await i.prompt();conseil()};
 if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>pret(installee?'':'Pour l’installer : touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite l’application une première fois avec internet.')).catch(()=>pret('L’usage sans internet n’est pas disponible ici.'));
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{prete=true;conseil()}).catch(()=>pret('L’usage sans internet n’est pas disponible ici.'));
 else pret('L’usage sans internet n’est pas disponible ici.');
 
 /* ---------- démarrage ---------- */
